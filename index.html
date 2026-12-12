@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Metro Dash 3D — Endless Runner</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Live Gameplay HUD -->
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="hud-row">
+          <div class="stat-pill mode-pill">
+            <span id="hud-mode-label" class="stat-value">LVL 1 · EASY</span>
+          </div>
+          <div class="stat-pill score-pill">
+            <span class="stat-label">SCORE</span>
+            <span id="score-value" class="stat-value">0</span>
+          </div>
+          <div class="stat-pill best-pill">
+            <span class="stat-label">BEST</span>
+            <span id="best-value" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div id="goal-panel" class="goal-panel">
+          <div class="goal-header">
+            <span id="goal-label" class="goal-label">GOAL: Run 160m</span>
+            <span id="goal-progress-text" class="goal-pct">0 / 160m</span>
+          </div>
+          <div class="goal-track">
+            <div id="goal-fill" class="goal-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="hud-face-chip" class="face-chip" title="Robot Live Reaction">
+          <canvas id="hud-face-preview" width="48" height="48"></canvas>
+          <span id="hud-reaction-tag" class="reaction-tag hidden">NICE!</span>
+        </div>
+
+        <div id="powerup-chips" class="powerup-chips">
+          <span id="chip-shield" class="pwr-chip shield hidden">🛡 SHIELD</span>
+          <span id="chip-magnet" class="pwr-chip magnet hidden">🧲 <b id="magnet-time">0s</b></span>
+          <span id="chip-boost" class="pwr-chip boost hidden">⚡ <b id="boost-time">0s</b></span>
+        </div>
+
+        <div class="stat-pill coin-pill">
+          <span class="coin-icon" aria-hidden="true"></span>
+          <span id="coins-value" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill speed-pill">
+          <span id="speed-value" class="stat-value">1.0x</span>
+        </div>
+        <button id="mute-btn" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          🔊
+        </button>
+        <button id="pause-btn" class="icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause Game">
+          ⏸
+        </button>
+      </div>
+    </div>
+
+    <!-- Screen 1: Main Menu -->
+    <div id="start-screen" class="overlay">
+      <div class="card menu-card">
+        <div class="top-bar-mini">
+          <div class="badge">3D ENDLESS RUNNER</div>
+          <button id="menu-mute-btn" class="icon-btn small-icon" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        </div>
+
+        <h1 class="title">METRO <span>DASH</span></h1>
+        <p class="subtitle">Dash across 30 progressive stages or chase infinite high scores with your custom runner bot.</p>
+
+        <!-- Current Robot Preview + High Score -->
+        <div class="menu-hero">
+          <div class="robot-preview-box">
+            <canvas id="menu-robot-preview" width="110" height="110"></canvas>
+            <div class="robot-preview-meta">
+              <span class="meta-label">CURRENT BOT</span>
+              <strong id="menu-robot-summary">Boxy · Happy</strong>
+              <button id="open-customizer-inline" class="link-btn" type="button">Customize Face →</button>
+            </div>
+          </div>
+
+          <div class="menu-stats-col">
+            <div class="mini-stat">
+              <span>HIGH SCORE</span>
+              <strong id="start-high-score" class="gold">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span>DIFFICULTY</span>
+              <strong id="menu-diff-badge">Easy</strong>
+            </div>
+            <div class="mini-stat">
+              <span>STARS</span>
+              <strong id="menu-stars-total" class="cyan">★ 0 / 90</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="play-current-btn" class="primary-btn" type="button">PLAY LEVEL 1</button>
+          <div class="btn-row">
+            <button id="open-levels-btn" class="secondary-btn" type="button">30 LEVELS &amp; MODE</button>
+            <button id="open-customizer-btn" class="secondary-btn" type="button">ROBOT FACE</button>
+          </div>
+          <button id="play-endless-btn" class="ghost-btn" type="button">ENDLESS ARCADE RUN</button>
+        </div>
+
+        <div class="controls-strip">
+          <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> Lanes</span>
+          <span><kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Space</kbd> Jump</span>
+          <span><kbd>↓</kbd> / <kbd>S</kbd> Roll</span>
+          <span><kbd>Swipe</kbd> Mobile</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 2: Difficulty & 30-Level Select -->
+    <div id="levels-screen" class="overlay hidden">
+      <div class="card wide-card">
+        <div class="screen-header">
+          <button id="levels-back-btn" class="back-btn" type="button">← Menu</button>
+          <h2 class="title small">30 STAGES</h2>
+          <div class="stars-pill">★ <span id="levels-stars-count">0 / 90</span></div>
+        </div>
+
+        <div class="difficulty-tabs" role="tablist" aria-label="Difficulty Mode">
+          <button class="diff-tab" data-diff="easy" type="button">Easy</button>
+          <button class="diff-tab" data-diff="intermediate" type="button">Intermediate</button>
+          <button class="diff-tab" data-diff="expert" type="button">Expert</button>
+        </div>
+        <p id="difficulty-desc" class="diff-desc">Relaxed speed, wide spacing, forgiving jumps, and frequent power-ups.</p>
+
+        <div id="levels-grid" class="levels-grid" aria-label="30 Unlockable Levels"></div>
+      </div>
+    </div>
+
+    <!-- Screen 3: Robot Face Customizer -->
+    <div id="customizer-screen" class="overlay hidden">
+      <div class="card wide-card customizer-card">
+        <div class="screen-header">
+          <button id="customizer-back-btn" class="back-btn" type="button">← Menu</button>
+          <h2 class="title small">ROBOT FACE</h2>
+          <div class="badge">LIVE SYNC</div>
+        </div>
+
+        <div class="customizer-layout">
+          <div class="customizer-preview-pane">
+            <div class="preview-stage">
+              <canvas id="customizer-robot-preview" width="168" height="168"></canvas>
+            </div>
+            <div id="customizer-preview-label" class="preview-caption">Boxy · Happy</div>
+
+            <div class="reaction-test-row">
+              <span class="section-mini-label">TEST REACTIONS</span>
+              <div class="reaction-btns">
+                <button class="react-btn" data-react="coin" type="button"><span class="coin-icon inline-coin" aria-hidden="true"></span> Coin</button>
+                <button class="react-btn" data-react="close_call" type="button">⚡ Close Call</button>
+                <button class="react-btn" data-react="powerup" type="button">🛡 Power-Up</button>
+                <button class="react-btn" data-react="clear" type="button">🏆 Clear</button>
+                <button class="react-btn" data-react="wipeout" type="button">💥 Wipeout</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="customizer-options-pane">
+            <div class="option-group">
+              <span class="option-title">HEAD SHAPE</span>
+              <div id="head-shape-options" class="chip-grid"></div>
+            </div>
+
+            <div class="option-group">
+              <span class="option-title">EXPRESSION</span>
+              <div id="expression-options" class="chip-grid"></div>
+            </div>
+
+            <div class="option-group">
+              <span class="option-title">ACCENT COLOR</span>
+              <div id="color-options" class="swatch-row"></div>
+            </div>
+
+            <button id="customizer-save-btn" class="primary-btn" type="button">SAVE &amp; RETURN</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay hidden">
+      <div class="card compact">
+        <h2 class="title small">PAUSED</h2>
+        <p id="pause-subtitle" class="subtitle">Take a breather before jumping back onto the tracks.</p>
+        <div class="menu-actions">
+          <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
+          <div class="btn-row">
+            <button id="pause-restart-btn" class="secondary-btn" type="button">RETRY</button>
+            <button id="pause-levels-btn" class="secondary-btn" type="button">LEVELS</button>
+          </div>
+          <button id="pause-menu-btn" class="ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wipeout / Level Complete Overlay -->
+    <div id="result-screen" class="overlay hidden">
+      <div class="card">
+        <div id="result-badge" class="badge record hidden">NEW HIGH SCORE!</div>
+        <h2 id="result-title" class="title danger">WIPEOUT!</h2>
+        <p id="result-subtitle" class="subtitle"></p>
+
+        <div id="result-stars" class="result-stars hidden" aria-label="Stars Earned">
+          <span class="star-slot">★</span>
+          <span class="star-slot">★</span>
+          <span class="star-slot">★</span>
+        </div>
+
+        <div class="results-grid">
+          <div class="result-box">
+            <span class="result-label">FINAL SCORE</span>
+            <strong id="final-score" class="result-num">0</strong>
+          </div>
+          <div class="result-box">
+            <span class="result-label">COINS</span>
+            <strong id="final-coins" class="result-num gold">0</strong>
+          </div>
+          <div class="result-box">
+            <span class="result-label">BEST SCORE</span>
+            <strong id="final-best" class="result-num">0</strong>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="next-level-btn" class="primary-btn hidden" type="button">NEXT LEVEL →</button>
+          <button id="retry-btn" class="primary-btn" type="button">RETRY</button>
+          <div class="btn-row">
+            <button id="result-levels-btn" class="secondary-btn" type="button">LEVEL SELECT</button>
+            <button id="result-menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
